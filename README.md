@@ -139,7 +139,13 @@ The backend API suite covers registration/login, duplicate registration, mock vi
 
 ## AI development experience
 
-The CodeZero VS Code extension is installed and signed in for this workspace. Its read-only architecture review could not run because CodeZero reports that no OpenRouter provider is connected. No CodeZero-generated implementation or review result is claimed. The required 3–5 completed CodeZero development activities still need to be recorded after a provider is connected; see the internship assessment instructions before submission.
+CodeZero was installed and signed in for this workspace. Its local Functions view indexed 74 project files and exposed the backend structure. These are the specific CodeZero activities completed and independently checked:
+
+1. **Project structure:** used the Functions view to identify the client, server, and utility areas and nine Express/Fastify feature groups. Checked the result against the repository tree and the route/controller folders.
+2. **API flow:** used the server trace to follow requests through `server/app.js`, the error handler, route modules, controllers, services, models, and database setup. Checked those paths against the Express registrations and the API suite.
+3. **Persistence and preferences:** used the indexed file map to locate the user model, interaction model, database connection, and preference utility. Checked the 10-interest validation and update behavior in the implementation and API tests.
+
+The AI chat portion was also attempted with the installed local Codex CLI, but CodeZero stopped before processing the review because its Windows sandbox could not enforce deny-read restrictions for an unelevated process. No AI-generated code or chat review findings are claimed. The CodeZero organization Graph view showed 0 nodes even though the local repository view reported 74 indexed files, so cross-repository graph results were not verified. If the assessment requires model-generated CodeZero output, connect a supported provider and complete those activities before submission.
 
 ## License
 
