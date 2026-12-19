@@ -1,0 +1,23 @@
+{
+  "name": "vidara",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vidara - Personalized Video Discovery Platform",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c magenta,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
+    "free:ports": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/free-dev-ports.ps1",
+    "dev:fresh": "npm run free:ports && npm run dev",
+    "build": "npm run build -w client",
+    "test": "npm run test -w server",
+    "lint": "npm run lint -w client",
+    "start": "npm run start -w server",
+    "install:all": "npm install --workspaces"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
