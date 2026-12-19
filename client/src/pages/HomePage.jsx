@@ -14,12 +14,12 @@ const HomePage = () => {
   const { isAuthenticated, user } = useAuth();
   const { showToast } = useToast();
   const { saveVideo, likeVideo } = useVideoActions();
-  const featured = recommendations[0] || trending[0];
   const [recommendations, setRecommendations] = useState([]);
   const [trending, setTrending] = useState([]);
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const featured = recommendations[0] || trending[0];
 
   useEffect(() => {
     let active = true;
