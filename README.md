@@ -1,152 +1,177 @@
 # Vidara
 
-**Personalized video discovery built with the MERN stack.** Vidara helps people find videos around interests they choose themselves, then adapts recommendations using watch, like, and save activity.
+Vidara is a personalized video discovery app built with MongoDB, Express, React, and Node.js. Viewers can follow specific interests such as *street photography* or *anime*, change those interests at any time, and find videos they saved or started watching.
 
-## Features
+[Setup](#setup-and-installation) · [Run locally](#running-the-application) · [Screenshots and demo](#screenshots-and-demo) · [AI development experience](#ai-development-experience-with-code0) · [Five Code0 activities](#code0-development-activities)
 
-- Account registration and login with JWT authentication and hashed passwords.
-- User-created interests: add, edit, or remove up to 10 topics, including free-form topics such as `anime`.
-- Search, trending, category, detail, and related-video discovery through the YouTube Data API v3.
-- Personalized recommendations ranked from chosen interests and viewing activity.
-- Watch history, likes, and saved videos.
-- Responsive interface, dark/light themes, loading states, empty states, and clear API errors.
-- YouTube API key rotation for configured keys, plus a deterministic mock catalog for local development.
+## Features and functionality
 
-## Demo walkthrough
+- **Discover videos.** Browse trending videos, search by keyword, and open related videos alongside the embedded YouTube player.
+- **Choose your interests.** Add up to 10 topics at registration or in Profile. Type a topic and press Enter, paste a comma-separated list, remove individual topics, or clear the list.
+- **Personalize the feed.** Vidara combines selected interests with recent watches, completions, likes, and saves to rank recommendations.
+- **Keep a personal library.** Sign in to save videos, review watch progress, and remove individual entries or clear your history.
+- **Switch themes.** Use the responsive layout in light or dark mode.
 
-Follow the short [Vidara demo walkthrough](docs/DEMO.md) to demonstrate registration, custom interests, discovery, and saved history.
+## Technologies used
 
-## Technology
+| Area | Tools |
+| --- | --- |
+| Web client | React 18, React Router, Vite, Tailwind CSS, Axios |
+| REST API | Node.js, Express 4, JWT, bcryptjs, Helmet, rate limiting |
+| Database | MongoDB and Mongoose |
+| Video discovery and playback | YouTube Data API v3, YouTube IFrame Player API, sample catalog |
+| Testing and code quality | Node.js test runner, Supertest, mongodb-memory-server, ESLint |
+| Development assistance | [Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) |
 
-- **Frontend:** React 18, Vite, React Router, Axios, Tailwind CSS.
-- **Backend:** Node.js, Express, Mongoose, JWT, bcryptjs.
-- **Database:** MongoDB.
-- **Video source:** YouTube Data API v3, with a local mock option.
-- **Quality and security:** ESLint, Node test runner, Supertest, Helmet, rate limiting, input sanitization.
-
-## Architecture
+## Application architecture
 
 ```mermaid
 flowchart LR
-  Browser[React and Vite client] -->|JSON REST API| Express[Express API]
-  Express --> Auth[JWT authentication and validation]
-  Express --> Services[Video and recommendation services]
-  Auth --> Mongo[(MongoDB)]
-  Services --> Mongo
-  Services --> YouTube[YouTube Data API v3]
-  Services --> Mock[Deterministic mock catalog]
+    UI[React client] -->|JSON over HTTP| API[Express API]
+    API -->|Mongoose| DB[(MongoDB)]
+    API --> Rank[Recommendation service]
+    Rank --> DB
+    Rank --> Videos[Video service]
+    API --> Videos
+    Videos --> Live[YouTube Data API]
+    Videos --> Sample[Sample catalog]
+    UI --> Player[YouTube embedded player]
 ```
 
-The client calls the Express API. The server owns authentication, profile preferences, video interactions, recommendation ranking, and YouTube requests. MongoDB stores users and normalized interaction events. YouTube keys stay on the server.
+The [React client](client/src/App.jsx) sends requests through a shared [Axios client](client/src/services/api.js). The [Express app](server/app.js) validates requests and checks bearer tokens on private routes. Passwords are hashed with bcrypt. YouTube API keys stay on the server.
 
-## Requirements
+MongoDB stores profile settings and activity summaries in [User](server/models/User.js). [VideoInteraction](server/models/VideoInteraction.js) records watches, completions, likes, and saves. Updating watch progress for the same video updates the existing history entry.
 
-- Node.js 20 or later and npm.
-- MongoDB Atlas or another reachable MongoDB instance, **or** the bundled `mongodb-memory-server` development option.
-- A YouTube Data API v3 key for live catalog results. Mock mode works without one.
+The [recommendation service](server/services/recommendationService.js) combines chosen topics and up to 200 recent interactions with trending results. It removes duplicates, filters videos watched in the last 21 days, and ranks up to 24 results by relevance, channel activity, freshness, and popularity. If no candidates remain, it falls back to trending videos.
 
-## Install and configure
+<details>
+<summary>API endpoints</summary>
 
-From the project root:
+All paths below start with `/api`. Private requests use `Authorization: Bearer <token>`. Successful responses include `success` and `data`. Errors include `success: false` and a `message`.
 
-```bash
-npm install
-```
+| Area | Routes |
+| --- | --- |
+| Service status | `GET /health` |
+| Authentication | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Profile | `GET /users/profile`, `PUT /users/profile` |
+| Discovery | `GET /videos/trending`, `GET /videos/search?q=programming`, `GET /videos/category/:category` |
+| Playback | `GET /videos/:videoId`, `GET /videos/:videoId/related` |
+| Likes | `GET`, `POST`, `DELETE` on `/videos/:videoId/like` |
+| Saved videos | `GET /saved`, `POST /saved/:videoId`, `DELETE /saved/:videoId` |
+| History | `GET /history`, `POST /history`, `DELETE /history/:videoId`, `DELETE /history` |
+| Recommendations | `GET /recommendations` |
 
-Copy the example environment files:
+</details>
 
-```powershell
-Copy-Item server/.env.example server/.env
-Copy-Item client/.env.example client/.env
-```
+## Setup and installation
 
-On macOS or Linux, use `cp` instead of `Copy-Item`.
+Install Git, Node.js 20 or later, and npm. The local setup downloads MongoDB on first use and works without a YouTube API key.
 
-For the simplest local setup, edit `server/.env` and set:
+1. Clone the repository and install both npm workspaces.
 
-```dotenv
-USE_LOCAL_MONGODB=true
-USE_MOCK_YOUTUBE=true
-JWT_SECRET=replace_with_a_long_random_secret
-```
+   ```bash
+   git clone https://github.com/Girish-web-dev/vidara.git
+   cd vidara
+   npm ci
+   ```
 
-The local MongoDB development server persists data under `.data/mongodb`. The first run may download a MongoDB binary. To use a hosted database, set `USE_LOCAL_MONGODB=false` and provide `MONGO_URI` instead.
+2. Copy the example settings in a fresh checkout. On macOS or Linux, use `cp` in place of `Copy-Item`.
 
-To use live YouTube results, set `USE_MOCK_YOUTUBE=false` and provide either `YOUTUBE_API_KEY` or a comma-separated `YOUTUBE_API_KEYS` list in `server/.env`. When several distinct keys are configured, Vidara rotates them round-robin and retries eligible quota, rate-limit, and key-configuration failures. Keep all keys in `server/.env`; never place them in the client environment or commit them.
+   ```powershell
+   Copy-Item server/.env.example server/.env
+   Copy-Item client/.env.example client/.env
+   ```
 
-`client/.env` can keep the example value:
+3. Generate a private signing secret.
 
-```dotenv
-VITE_API_URL=http://localhost:5000/api
-```
+   ```bash
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
 
-## Run
+4. In `server/.env`, set these values and replace the placeholder with the generated secret. Leave `client/.env` at its default of `VITE_API_URL=http://localhost:5000/api`.
+
+   ```dotenv
+   USE_LOCAL_MONGODB=true
+   USE_MOCK_YOUTUBE=true
+   JWT_SECRET=replace_with_the_generated_secret
+   ```
+
+Local data persists in `.data/mongodb`. For MongoDB Atlas, set `USE_LOCAL_MONGODB=false` and supply `MONGO_URI` in `server/.env`.
+
+For live video results, set `USE_MOCK_YOUTUBE=false` and supply `YOUTUBE_API_KEY` or a comma-separated `YOUTUBE_API_KEYS` list. The server removes duplicate keys, rotates distinct keys in round-robin order, and retries eligible failures. Keep credentials out of the client and version control.
+
+## Running the application
+
+From the repository root, start the API and client together.
 
 ```bash
 npm run dev
 ```
 
-- Web app: <http://localhost:5173>
-- API health check: <http://localhost:5000/api/health>
+Open [Vidara](http://localhost:5173) and check [API health](http://localhost:5000/api/health). A working local setup reports `database` as `connected` and `youtubeMode` as `mock`. Stop both processes with Ctrl+C.
 
-Stop both development servers with `Ctrl+C`. If port 5000 or 5173 is already in use, stop the previous Vidara process or run `npm run dev:fresh` in PowerShell to free the development ports before restarting.
+If port 5000 or 5173 is busy, check whether Vidara is already running. On Windows, `npm run dev:fresh` attempts to stop this checkout's existing development processes before restarting them.
 
-## API overview
+### Tests and build
 
-All API responses use `{ "success": true, "data": ... }` on success and `{ "success": false, "message": "..." }` on errors.
-
-| Area | Endpoints |
+| Command | What it checks |
 | --- | --- |
-| Authentication | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
-| Videos | `GET /api/videos/trending`, `GET /api/videos/search?q=...`, `GET /api/videos/category/:category`, `GET /api/videos/:videoId`, `GET /api/videos/:videoId/related` |
-| Likes | `GET /api/videos/:videoId/like`, `POST /api/videos/:videoId/like`, `DELETE /api/videos/:videoId/like` |
-| Recommendations | `GET /api/recommendations` |
-| History | `GET /api/history`, `POST /api/history`, `DELETE /api/history/:videoId`, `DELETE /api/history` |
-| Saved videos | `GET /api/saved`, `POST /api/saved/:videoId`, `DELETE /api/saved/:videoId` |
-| Profile | `GET /api/users/profile`, `PUT /api/users/profile` |
+| `npm test` | Runs nine API tests against a temporary MongoDB instance and the sample catalog. |
+| `npm run lint` | Checks the React code with ESLint. |
+| `npm run build` | Builds the production client in `client/dist`. |
 
-## Recommendation approach
+The [API tests](server/tests/api.test.js) cover authentication, duplicate registration, protected routes, discovery, interest updates, watch history, saved videos, and recommendations.
 
-Users choose up to 10 interests, which are free-form topics rather than a fixed category list. Vidara searches using those topics, then combines preference relevance with watch, completion, like, save, recency, and popularity signals. Results are deduplicated and recently watched videos are filtered out where possible. New accounts use their selected topics and trending results as a cold-start feed.
+### Known limitations
 
-## Data model
+Live discovery depends on YouTube quota and availability. The sample catalog uses example metadata, so titles can differ from the embedded content. Thumbnails and playback still require internet access. Recommendations use a weighted ranking formula and can be less varied for new accounts or uncommon topics.
 
-- `User`: credentials, profile preferences, and compact interaction summaries.
-- `VideoInteraction`: normalized watch, like, save, and completion events, indexed for user, video, date, and category lookups.
+## Screenshots and demo
 
-## Validation and error handling
+Follow the [two-minute walkthrough](docs/DEMO.md) to create an account, update interests, save a video, and check history.
 
-The API validates request data, protects private routes with JWT middleware, hashes passwords, sanitizes MongoDB query input, limits request rates, and returns consistent JSON errors. The client shows loading, empty, and error states instead of silently hiding failed requests.
+**Home feed** · A guest can browse live trending results before signing in.
 
-## Checks
+![Vidara home page with a featured video, search bar, and trending videos](docs/screenshots/home.png)
 
-Run from the root:
+**Profile and interests** · This test account has five custom topics. Each topic can be removed individually.
 
-```bash
-npm test
-npm run lint
-npm run build
-```
+![Profile showing five editable interests, the add button, and Save Changes](docs/screenshots/profile.png)
 
-The backend API suite covers registration/login, duplicate registration, mock video discovery and search, interactions/history/saved videos, and custom preference limits and updates.
+## AI development experience with Code0
 
-## Known limitations
+I used the **[Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0)** in VS Code. Its **Functions** view generated feature summaries and mapped dependencies across the React pages, shared components, Express routes, controllers, and services.
 
-- Live discovery depends on YouTube Data API availability and quota. Mock mode contains a small fixed catalog for development.
-- Recommendations use explicit interests and interaction signals; they do not use a trained machine-learning model.
-- The local MongoDB option requires downloading a MongoDB binary on first use. Hosted MongoDB requires a valid network connection and URI.
-- There is no OAuth provider login or playlist-sharing workflow.
+The maps helped me decide which files to inspect together. For example, the profile screen showed which topics were selected, but a separate read from MongoDB was needed to prove that removing a topic persisted. I checked each finding against the source and used browser renders or API tests to verify the behavior.
 
-## AI development experience
+## Code0 development activities
 
-CodeZero was installed and signed in for this workspace. Its local Functions view indexed 74 project files and exposed the backend structure. These are the specific CodeZero activities completed and independently checked:
+### 1. Debugging the home page
 
-1. **Project structure:** used the Functions view to identify the client, server, and utility areas and nine Express/Fastify feature groups. Checked the result against the repository tree and the route/controller folders.
-2. **API flow:** used the server trace to follow requests through `server/app.js`, the error handler, route modules, controllers, services, models, and database setup. Checked those paths against the Express registrations and the API suite.
-3. **Persistence and preferences:** used the indexed file map to locate the user model, interaction model, database connection, and preference utility. Checked the 10-interest validation and update behavior in the implementation and API tests.
+- **How Code0 helped.** The *Video browsing and accounts* map traced the home route from [App.jsx](client/src/App.jsx) through [HomePage.jsx](client/src/pages/HomePage.jsx) to the video grid.
+- **Independent check.** I found that the featured video was read before React initialized the recommendation and trending lists. I moved that calculation below the state hooks, built the client, and opened the home page with live data.
+- **Outcome.** The [home screenshot](docs/screenshots/home.png) shows the featured video and populated grid after the fix.
 
-The AI chat portion was also attempted with the installed local Codex CLI, but CodeZero stopped before processing the review because its Windows sandbox could not enforce deny-read restrictions for an unelevated process. No AI-generated code or chat review findings are claimed. The CodeZero organization Graph view showed 0 nodes even though the local repository view reported 74 indexed files, so cross-repository graph results were not verified. If the assessment requires model-generated CodeZero output, connect a supported provider and complete those activities before submission.
+### 2. Verifying editable interests
 
-## License
+- **How Code0 helped.** The *Video browsing and playback* map identified the shared [PreferenceEditor](client/src/components/PreferenceEditor.jsx) used by registration and profile editing.
+- **Independent check.** I compared the editor with the [server validation](server/utils/preferences.js). I submitted 11 topics, cleared the list, and added topics with repeated spaces and mixed-case duplicates. I fetched the profile again after saving.
+- **Outcome.** The API kept the first 10 valid topics, persisted an empty list, and returned only `Anime` and `Street photography` after the replacement test.
 
-No license has been selected yet. Add a license before accepting outside contributions or redistributing the project.
+### 3. Checking account access
+
+- **How Code0 helped.** The *Video and account management* summary connected the [authentication routes](server/routes/authRoutes.js) and [profile routes](server/routes/userRoutes.js) to the token checks.
+- **Independent check.** I tested registration, a duplicate email, login, and profile requests with and without a bearer token.
+- **Outcome.** Registration returned `201`, the duplicate returned `409`, and the profile returned `401` without a token and `200` with a valid one.
+
+### 4. Testing watch history and saved videos
+
+- **How Code0 helped.** The *Video platform operations* map connected the history and saved routes to the [interaction controller](server/controllers/interactionController.js) and both MongoDB models.
+- **Independent check.** I posted 20% and then 95% progress for one video, saved it, and read back the history and profile. I then removed the save and cleared history.
+- **Outcome.** History contained one entry at 95%. The profile counted one watched video and one save. Clearing history returned an empty list on the next read.
+
+### 5. Checking recommendation filtering
+
+- **How Code0 helped.** The *Video recommendations and authentication* map showed how the [recommendation controller](server/controllers/recommendationController.js) calls the ranking service and where the [video service](server/services/youtubeService.js) supplies candidates.
+- **Independent check.** I recorded three videos at 95% progress, requested `/api/recommendations`, and compared the returned video IDs with one another and with the watched IDs.
+- **Outcome.** The sample feed contained distinct alternatives and excluded all three recently watched videos. The [regression test](server/tests/api.test.js) checks both conditions.
