@@ -104,7 +104,7 @@ describe("video discovery", () => {
 });
 
 describe("interactions", () => {
-  it("records history and generates recommendations", async () => {
+  it("recommends distinct videos and excludes recent watches when alternatives exist", async () => {
     const register = await request(app).post("/api/auth/register").send({
       name: "Mira Chen",
       email: "mira@example.com",
@@ -113,14 +113,16 @@ describe("interactions", () => {
     });
     const token = register.body.data.token;
 
-    const trending = await request(app).get("/api/videos/trending");
-    const [video] = trending.body.data;
+    const trending = await request(app).get("/api/videos/trending").expect(200);
+    const watched = trending.body.data.slice(0, 3);
 
-    await request(app)
-      .post("/api/history")
-      .set("Authorization", `Bearer ${token}`)
-      .send({ ...video, watchProgress: 95 })
-      .expect(201);
+    for (const video of watched) {
+      await request(app)
+        .post("/api/history")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ...video, watchProgress: 95 })
+        .expect(201);
+    }
 
     const recommendations = await request(app)
       .get("/api/recommendations")
@@ -128,7 +130,12 @@ describe("interactions", () => {
       .expect(200);
 
     assert.equal(recommendations.body.success, true);
-    assert.ok(recommendations.body.data.length > 0);
+    const ids = recommendations.body.data.map((video) => video.videoId);
+    assert.ok(ids.length > 0);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const video of watched) {
+      assert.ok(!ids.includes(video.videoId));
+    }
   });
 
   it("updates watch progress without duplicating history and manages saved videos", async () => {
@@ -162,6 +169,36 @@ describe("interactions", () => {
 });
 
 describe("preferences", () => {
+  it("persists a cleared list and newly added topics across profile reloads", async () => {
+    const register = await request(app)
+      .post("/api/auth/register")
+      .send({
+        name: "Mira Chen",
+        email: "mira@example.com",
+        password: "password123",
+        preferredCategories: ["Cricket", "Travel"]
+      })
+      .expect(201);
+    const authorization = `Bearer ${register.body.data.token}`;
+
+    const saveAndReload = async (preferredCategories) => {
+      await request(app)
+        .put("/api/users/profile")
+        .set("Authorization", authorization)
+        .send({ preferredCategories })
+        .expect(200);
+      const profile = await request(app)
+        .get("/api/users/profile")
+        .set("Authorization", authorization)
+        .expect(200);
+      return profile.body.data.preferredCategories;
+    };
+
+    assert.deepEqual(await saveAndReload([]), []);
+    const updated = await saveAndReload(["  Anime ", "anime", "Street   photography"]);
+    assert.deepEqual(updated, ["Anime", "Street photography"]);
+  });
+
   it("stores custom user preferences and caps them at 10", async () => {
     const register = await request(app).post("/api/auth/register").send({
       name: "Nila Shah",
